@@ -1,5 +1,5 @@
-import { useState, useEffect } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { useState, useEffect, useLayoutEffect } from "react";
+import { Link } from "react-router-dom";
 import products from "../data/products";
 import { getWishlist, toggleWishlist } from "../utils/wishlist";
 
@@ -7,25 +7,26 @@ export default function Shop() {
   const [searchTerm, setSearchTerm] = useState("");
   const [wishlistIds, setWishlistIds] = useState(() => getWishlist());
 
-  const location = useLocation();
+  // Restore posisi scroll dari sessionStorage saat halaman Shop dimuat
+  useLayoutEffect(() => {
+    const savedPosition = sessionStorage.getItem("shop_scroll_pos");
 
-  // Restore posisi scroll setelah kembali dari Product Detail
-  useEffect(() => {
-    if (location.state?.restoreScroll !== undefined) {
-      const scrollPosition = location.state.restoreScroll;
-
+    if (savedPosition) {
+      const scrollY = parseInt(savedPosition, 10);
+      
+      // Menggunakan requestAnimationFrame agar browser selesai merender grid terlebih dahulu
       requestAnimationFrame(() => {
         window.scrollTo({
-          top: scrollPosition,
+          top: scrollY,
           left: 0,
           behavior: "instant",
         });
       });
 
-      // Bersihkan state supaya refresh tidak mengulang restore
-      window.history.replaceState({}, document.title);
+      // Hapus dari storage setelah berhasil restore
+      sessionStorage.removeItem("shop_scroll_pos");
     }
-  }, [location.state]);
+  }, []);
 
   const handleFavoriteClick = (e, productId) => {
     e.preventDefault();
@@ -35,12 +36,9 @@ export default function Shop() {
     setWishlistIds([...updated]);
   };
 
-  // Simpan posisi scroll sebelum pindah ke halaman detail
+  // Simpan posisi scroll sebelum berpindah ke halaman detail
   const handleProductClick = () => {
-    sessionStorage.setItem(
-      "shop_scroll_pos",
-      window.scrollY.toString()
-    );
+    sessionStorage.setItem("shop_scroll_pos", window.scrollY.toString());
   };
 
   const filteredProducts = products.filter(
@@ -92,7 +90,6 @@ export default function Shop() {
             </p>
           </div>
         ) : (
-          /* Grid: 2 Kolom di HP, 3 Kolom di Tablet, 4 Kolom di Desktop */
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-6">
             {filteredProducts.map((product) => {
               const isFav = wishlistIds.includes(product.id);
@@ -131,7 +128,7 @@ export default function Shop() {
                     </button>
                   </div>
 
-                  {/* Pembungkus Gambar dengan Scale Fix */}
+                  {/* Pembungkus Gambar */}
                   <Link
                     to={`/product/${product.id}`}
                     onClick={handleProductClick}
